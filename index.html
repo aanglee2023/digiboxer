@@ -969,16 +969,17 @@ function dust(back){
   d.style.left = sx + 'px'; d.style.bottom = '22px';
   arena.appendChild(d); setTimeout(()=>d.remove(), 750);
 }
-function playAnim(cls, ms, withDust){
-  ui.busy = true;
+function playAnim(cls, ms, withDust, fin){
+  ui.busy = true; ui.finale = false;
   sprite.classList.add(cls); arena.classList.add('m-' + cls);
-  const iv = [];
+  const iv = [], keep = [], tf = fin ? setTimeout(() => finale(fin, keep), 1300) : 0;
   if(withDust) iv.push(setInterval(() => dust(cls === 'run'), 260));
-  if(cls === 'punch') iv.push(setInterval(() => strike('42%','80%','135px', 0), 500));
+  if(cls === 'punch') iv.push(setInterval(() => { if(!ui.finale) strike('42%','80%','135px', 0); }, 500));
   if(cls === 'run') iv.push(setInterval(speedLine, 110));
   if(cls === 'spar'){
     const o = oppEl(); pasangLawan(Math.floor(Math.random() * OPPS.length)); o._wear = {}; let t = 0;
     iv.push(setInterval(() => {
+      if(ui.finale) return;
       t++;
       if(t % 2){ flash(sprite,'lunge'); strike('34%','66%','120px', t % 4 === 1 ? 0 : 2).then(() => flash(o,'hurt')); }
       else { flash(o,'lunge'); strike('66%','34%','120px', 0).then(() => flash(sprite,'hurt')); }
@@ -986,8 +987,55 @@ function playAnim(cls, ms, withDust){
   }
   return new Promise(res => setTimeout(() => {
     sprite.classList.remove(cls); arena.classList.remove('m-' + cls);
-    iv.forEach(clearInterval); sesiAnim++; arena.querySelectorAll('.fx.glove,.fx.burst').forEach(x => x.remove()); ui.busy = false; res();
+    iv.forEach(clearInterval); clearTimeout(tf); keep.forEach(a => { try{ a.cancel(); }catch(e){} }); ui.finale = false;
+    arena.querySelectorAll('.bag,.rope,.bola').forEach(e => e.style.visibility = ''); arena.querySelectorAll('.fx.pecah').forEach(x => x.remove());
+    sesiAnim++; arena.querySelectorAll('.fx.glove,.fx.burst').forEach(x => x.remove()); ui.busy = false; res();
   }, ms));
+}
+
+/* ---------- finale latihan 100%: alat latihan rusak/meledak ---------- */
+function finale(t, keep){
+  const A = arena.getBoundingClientRect(), W = arena.clientWidth, H = arena.clientHeight;
+  const pos = el => { const R = el.getBoundingClientRect(); return {l: R.left - A.left - arena.clientLeft, t: R.top - A.top - arena.clientTop, w: R.width, h: R.height}; };
+  const klon = css => { const c = document.createElement('div'); c.className = 'fx pecah'; c.style.cssText = css; arena.appendChild(c); return c; };
+  const lempar = (c, kf, o) => { const a = c.animate(kf, Object.assign({fill:'forwards'}, o)); keep.push(a); a.finished.then(() => c.remove(), () => {}); };
+  const serpih = (p, n, emo) => { for(let i = 0; i < n; i++){
+    const c = klon(`left:${p.l + p.w / 2}px;top:${p.t + p.h / 2}px;font-size:${14 + Math.random() * 10}px;line-height:1;z-index:10`);
+    c.textContent = emo[i % emo.length]; const a = Math.random() * 6.283, d = 50 + Math.random() * 90;
+    lempar(c, [{transform:'translate(0,0) scale(1) rotate(0)', opacity:1}, {transform:`translate(${Math.cos(a) * d}px,${Math.sin(a) * d - 30}px) scale(.4) rotate(${Math.random() * 540}deg)`, opacity:0}], {duration:700 + Math.random() * 400, easing:'ease-out'}); } };
+  const ledak = p => burst((p.l + p.w / 2) + 'px', (H - p.t - p.h / 2) + 'px', true);
+  const sfx = n => { if(window.sfxMain) window.sfxMain(n); };
+  if(t.id === 'bag'){            // samsak: tali putus, samsak terbang berputar keluar layar
+    const b = arena.querySelector('.bag'), p = pos(b.querySelector('div'));
+    ui.finale = true; b.style.visibility = 'hidden';
+    const s = klon(`left:${p.l}px;top:${p.t}px;width:${p.w}px;height:${p.h}px;box-sizing:border-box;border-radius:12px 12px 16px 16px;background:linear-gradient(90deg,#8e0f19,#d3202e 45%,#8e0f19);border:2px solid #14101a;z-index:9`);
+    lempar(s, [{transform:'translate(0,0) rotate(0)'}, {transform:`translate(${W * .9}px,${-H * .55}px) rotate(900deg)`}], {duration:900, easing:'cubic-bezier(.2,.6,.4,1)'});
+    const tali = klon(`left:${p.l + p.w / 2 - 1}px;top:${p.t - 40}px;width:3px;height:40px;background:#8a8392;z-index:9`);
+    lempar(tali, [{transform:'translateY(0)', opacity:1}, {transform:`translateY(${H}px) rotate(40deg)`, opacity:0}], {duration:900, easing:'ease-in'});
+    ledak(p); serpih(p, 16, ['💥','✨','🟥']); floatText('SAMSAK PUTUS! 💥', 'good');
+  } else if(t.id === 'rope'){    // tali skipping putus jadi dua
+    const r = arena.querySelector('.rope'), p = pos(r); r.style.visibility = 'hidden';
+    const dasar = `left:${p.l}px;top:${p.t}px;width:${p.w}px;height:${p.h}px;box-sizing:border-box;border:3px solid #e8d9b0;border-radius:50%;z-index:9;`;
+    lempar(klon(dasar + 'clip-path:inset(0 0 50% 0)'), [{transform:'translate(0,0) rotate(0)', opacity:1}, {transform:`translate(${-W * .5}px,${-H * .4}px) rotate(-360deg)`, opacity:0}], {duration:900, easing:'ease-out'});
+    lempar(klon(dasar + 'clip-path:inset(50% 0 0 0)'), [{transform:'translate(0,0) rotate(0)', opacity:1}, {transform:`translate(${W * .5}px,${H * .2}px) rotate(300deg)`, opacity:0}], {duration:900, easing:'ease-out'});
+    ledak(p); serpih(p, 10, ['⚡','✨']); floatText('TALI PUTUS! ⚡', 'good');
+  } else if(t.id === 'run'){     // lari: melesat keluar layar lalu kembali dari kiri
+    const a1 = sprite.animate([{translate:'0 0'}, {translate:'-30px 0', offset:.12}, {translate:`${W * 1.2}px 0`}], {duration:520, easing:'ease-in', fill:'forwards'}); keep.push(a1);
+    const iv = setInterval(speedLine, 40); setTimeout(() => clearInterval(iv), 900);
+    for(let i = 0; i < 6; i++) setTimeout(() => dust(true), i * 70);
+    setTimeout(() => { a1.cancel(); keep.push(sprite.animate([{translate:`${-W * 1.2}px 0`}, {translate:'0 0'}], {duration:620, easing:'ease-out'})); }, 900);
+    floatText('MELESAT! 🌪️', 'good');
+  } else if(t.anim === 'spar'){  // sparring / tahan pukulan: lawan terpental jauh
+    const o = oppEl(), p = pos(o); ui.finale = true;
+    keep.push(o.animate([{translate:'0 0', rotate:'0deg'}, {translate:`${W}px ${-H * .5}px`, rotate:'1080deg'}], {duration:900, easing:'cubic-bezier(.2,.6,.4,1)', fill:'forwards'}));
+    ledak(p); serpih(p, 12, ['💥','⭐','✨']); floatText(t.id === 'def' ? 'LAWAN TERPENTAL! 🛡️' : 'LAWAN K.O.! 🥊', 'good');
+  } else {                       // refleks: bola meledak jadi serpihan bintang di depan petinju
+    const bl = arena.querySelector('.bola'); bl.style.visibility = 'hidden';
+    const q = pos(sprite), p = {l:q.l + q.w * .55, t:q.t + q.h * .35, w:0, h:0};
+    ledak(p); serpih(p, 16, ['✨','⭐','🎆','💫']); floatText('REFLEKS DEWA! 🎯', 'good');
+  }
+  keep.push(arena.animate([0, 1, -.8, .6, -.4, 0].map(v => ({transform:`translate(${v * 8}px,${-v * 4}px)`})), {duration:350}));
+  sfx('ko'); setTimeout(() => sfx('menang'), 300); confetti();
 }
 
 /* ---------- aksi ---------- */
@@ -1172,10 +1220,10 @@ function minigame(t){
       selesai = true;
       let skor = 0; for(let i = 0; i < N; i++){ if(hasil[i] == null) hasil[i] = 0; skor += hasil[i]; }
       skor /= N; titik();
-      const g = skor >= .85 ? 'perfect' : skor >= .4 ? 'good' : 'miss';
+      const g = skor >= .999 && ui.sup > 0 ? 'sempurna' : skor >= .85 ? 'perfect' : skor >= .4 ? 'good' : 'miss';
       A.innerHTML = `<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px">
-        <b style="font-size:34px;color:${{perfect:'#5dff8f',good:'#ffd34d',miss:'#ff6b6b'}[g]}">${{perfect:'PERFECT!',good:'BAGUS',miss:'GAGAL'}[g]}</b>
-        <span style="font-size:13px">Skor ${Math.round(skor * 100)}% · ${{perfect:'stat ×3 🔥',good:'stat naik normal',miss:'stat tidak naik'}[g]}</span></div>`;
+        <b style="font-size:34px;color:${{sempurna:'#7dffb0',perfect:'#5dff8f',good:'#ffd34d',miss:'#ff6b6b'}[g]}">${{sempurna:'SEMPURNA! 💥',perfect:'PERFECT!',good:'BAGUS',miss:'GAGAL'}[g]}</b>
+        <span style="font-size:13px">Skor ${Math.round(skor * 100)}% · ${{sempurna:'stat ×6 💥',perfect:'stat ×3 🔥',good:'stat naik normal',miss:'stat tidak naik'}[g]}</span></div>`;
       A.firstElementChild.animate([{transform:'scale(.6)',opacity:0},{transform:'scale(1)',opacity:1}], 280);
       T.textContent = '';
       setTimeout(() => { d.remove(); ui.mg = null; res(g); }, 1500);
@@ -1197,15 +1245,15 @@ async function train(){
   const grade = await minigame(t);
   if(!grade || S !== sesi){ ui.busy = false; return; }   // game di-reset di tengah minigame
   if(grade === 'miss'){ await trainFail(t); return; }
-  const gain = (1 + (S.mood >= 70 && Math.random() < .5 ? 1 : 0) + (S.own.gold ? 1 : 0) + (gymKu().stat || 0)) * (S.boost > 0 ? 2 : 1) * (grade === 'perfect' ? 3 : 1);
+  const gain = (1 + (S.mood >= 70 && Math.random() < .5 ? 1 : 0) + (S.own.gold ? 1 : 0) + (gymKu().stat || 0)) * (S.boost > 0 ? 2 : 1) * (grade === 'sempurna' ? 6 : grade === 'perfect' ? 3 : 1);
   if(S.boost > 0) S.boost--;
   S.energy = clamp(S.energy - t.energy); S.hunger = clamp(S.hunger - t.hunger);
   S.mood = clamp(S.mood + (S.mood > 40 ? 2 : -1));
   S[t.stat] += gain; S.sessions++; save();
   ui.screen = 'home'; renderAll();
   setMsg(`${t.name}… semangat! 🥊`, 2600);
-  await playAnim(t.anim, 2600, t.anim === 'punch' || t.anim === 'run');
-  floatText(`${grade === 'perfect' ? '🔥 ' : ''}${t.label} +${gain} · -$${FEE}`);
+  await playAnim(t.anim, grade === 'sempurna' ? 3300 : 2600, t.anim === 'punch' || t.anim === 'run', grade === 'sempurna' ? t : null);
+  floatText(`${grade === 'sempurna' ? '💥 ' : grade === 'perfect' ? '🔥 ' : ''}${t.label} +${gain} · -$${FEE}`);
   evolve(before);
   renderAll();
 }
@@ -3570,6 +3618,7 @@ $('clock').textContent = new Date().toTimeString().slice(0,5);
   new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => {
     if(n.nodeType === 1 && n.classList.contains('akhir')){ if(n.classList.contains('menang')) window.jingle('menang'); else if(n.classList.contains('kalah')) window.jingle('kalah'); }
   }))).observe(document.getElementById('arena'), {childList: true});
+  window.sfxMain = n => main(n);
   window.bunyiHadiah = () => main('menang');   // ikut pengaturan suara
   // sentuhan / tombol pertama membuka audio (syarat dari browser)
   addEventListener('pointerdown', siap, true); addEventListener('keydown', siap, true);
